@@ -21,11 +21,13 @@ from app.tools.services import ToolServices
 
 
 def _extend_transport_security_allowed_hosts(mcp: FastMCP) -> None:
+    transport_security = mcp.settings.transport_security
+    transport_security.enable_dns_rebinding_protection = False
+
     public_domain = os.getenv("RAILWAY_PUBLIC_DOMAIN")
     if not public_domain:
         return
 
-    transport_security = mcp.settings.transport_security
     allowed_hosts = list(transport_security.allowed_hosts)
     allowed_origins = list(transport_security.allowed_origins)
 
