@@ -14,10 +14,6 @@ class Settings(BaseSettings):
     google_oauth_client_id: str = Field(default="", alias="GOOGLE_OAUTH_CLIENT_ID")
     google_oauth_client_secret: str = Field(default="", alias="GOOGLE_OAUTH_CLIENT_SECRET")
     google_oauth_refresh_token: str = Field(default="", alias="GOOGLE_OAUTH_REFRESH_TOKEN")
-    google_oauth_scope: str = Field(
-        default="https://www.googleapis.com/auth/webmasters",
-        alias="GOOGLE_OAUTH_SCOPE",
-    )
     worker_shared_secret_salt: str = Field(
         default="change-me",
         alias="WORKER_SHARED_SECRET_SALT",
