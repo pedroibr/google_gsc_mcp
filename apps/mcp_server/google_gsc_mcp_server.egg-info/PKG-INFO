@@ -1,0 +1,27 @@
+Metadata-Version: 2.4
+Name: google-gsc-mcp-server
+Version: 0.1.0
+Summary: Private Google Search Console MCP backend with tenant policy enforcement
+Requires-Python: >=3.12
+Description-Content-Type: text/markdown
+Requires-Dist: fastapi>=0.115.0
+Requires-Dist: httpx>=0.28.0
+Requires-Dist: mcp>=1.6.0
+Requires-Dist: pydantic>=2.10.0
+Requires-Dist: pydantic-settings>=2.7.0
+Requires-Dist: psycopg[binary]>=3.2.3
+Requires-Dist: sqlalchemy>=2.0.36
+Requires-Dist: uvicorn>=0.32.0
+Provides-Extra: dev
+Requires-Dist: pytest>=8.3.0; extra == "dev"
+
+# MCP Server
+
+Private backend that:
+
+- validates worker authentication and HMAC signatures
+- resolves tenant policy and operational context
+- persists admin operational context by `worker_key_id + worker_session_id`
+- calls the Google Search Console API with OAuth refresh tokens
+- exposes MCP tools over streamable HTTP
+- exposes an admin HTTP API under `/api/v1`

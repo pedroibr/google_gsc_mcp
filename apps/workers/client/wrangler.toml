@@ -1,0 +1,8 @@
+name = "google-gsc-mcp-client"
+main = "src/index.ts"
+compatibility_date = "2026-03-25"
+
+[vars]
+BACKEND_URL = "https://google-gsc-mcp-production.up.railway.app"
+TENANT_ID = "tenant-example"
+WORKER_KEY_ID = "worker-client-example"
