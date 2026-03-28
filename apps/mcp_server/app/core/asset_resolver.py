@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+import unicodedata
 from urllib.parse import urlparse
 
 from pydantic import BaseModel
@@ -11,7 +13,10 @@ from app.db.models import AssetDirectory, Tenant, TenantAssetPolicy
 
 
 def normalize_query(value: str) -> str:
-    return " ".join(value.casefold().split())
+    decomposed = unicodedata.normalize("NFKD", value.casefold())
+    ascii_only = "".join(char for char in decomposed if not unicodedata.combining(char))
+    punctuation_as_space = re.sub(r"[^a-z0-9]+", " ", ascii_only)
+    return " ".join(punctuation_as_space.split())
 
 
 def property_type_for_site_url(site_url: str) -> str:
