@@ -4,10 +4,21 @@ from datetime import date, timedelta
 from typing import Annotated, Any
 
 from pydantic import Field
+from sqlalchemy.orm import Session
 
 from app.core.context import get_request_context
 from app.tools.error_handling import build_failure_summary
 from app.tools.services import ToolServices
+from app.services.tenant_admin_service import normalize_country_codes
+
+
+ANALYTICS_COUNTRY_TOOLS = {
+    "get_search_analytics",
+    "get_advanced_search_analytics",
+    "get_performance_overview",
+    "compare_search_periods",
+    "get_search_by_page_query",
+}
 
 
 def register_gsc_tools(mcp, services: ToolServices) -> None:
@@ -16,7 +27,7 @@ def register_gsc_tools(mcp, services: ToolServices) -> None:
         return await _run_with_context(mcp, services, "get_property_details", _get_property_details)
 
     @mcp.tool(
-        description="Return a compact Search Console performance slice for the active property over the last N days, grouped by the requested dimensions."
+        description="Return a compact Search Console performance slice for the active property over the last N days, grouped by the requested dimensions. By default, this uses the tenant's default country filter when one is configured."
     )
     async def get_search_analytics(
         days: Annotated[int, Field(description="How many trailing days to query, counting back from today.", ge=1, le=365)] = 28,
@@ -25,6 +36,14 @@ def register_gsc_tools(mcp, services: ToolServices) -> None:
             Field(description="Search Console dimensions to group by, for example ['query'], ['page'], or ['query', 'page']."),
         ] = None,
         row_limit: Annotated[int, Field(description="Maximum number of result rows to return.", ge=1, le=500)] = 20,
+        country_codes: Annotated[
+            list[str] | None,
+            Field(description="Optional ISO 3166-1 alpha-3 country codes to override the tenant default, for example ['BRA', 'PRT']."),
+        ] = None,
+        use_global_country_scope: Annotated[
+            bool,
+            Field(description="Set to true to ignore the tenant's default country filter and query global Search Console data."),
+        ] = False,
     ) -> dict:
         return await _run_with_context(
             mcp,
@@ -34,10 +53,12 @@ def register_gsc_tools(mcp, services: ToolServices) -> None:
             days=days,
             dimensions=dimensions or ["query"],
             row_limit=row_limit,
+            country_codes=country_codes,
+            use_global_country_scope=use_global_country_scope,
         )
 
     @mcp.tool(
-        description="Run an advanced Search Console Search Analytics query for the active property with an explicit date range, dimensions, pagination, and optional filters."
+        description="Run an advanced Search Console Search Analytics query for the active property with an explicit date range, dimensions, pagination, and optional filters. By default, this uses the tenant's default country filter when one is configured."
     )
     async def get_advanced_search_analytics(
         start_date: Annotated[str, Field(description="Inclusive start date in YYYY-MM-DD format.")],
@@ -60,6 +81,14 @@ def register_gsc_tools(mcp, services: ToolServices) -> None:
             str,
             Field(description="Search Console data state, usually 'all' or 'final'."),
         ] = "all",
+        country_codes: Annotated[
+            list[str] | None,
+            Field(description="Optional ISO 3166-1 alpha-3 country codes to override the tenant default, for example ['BRA', 'PRT']."),
+        ] = None,
+        use_global_country_scope: Annotated[
+            bool,
+            Field(description="Set to true to ignore the tenant's default country filter and query global Search Console data."),
+        ] = False,
     ) -> dict:
         return await _run_with_context(
             mcp,
@@ -74,13 +103,23 @@ def register_gsc_tools(mcp, services: ToolServices) -> None:
             filters=filters or [],
             aggregation_type=aggregation_type,
             data_state=data_state,
+            country_codes=country_codes,
+            use_global_country_scope=use_global_country_scope,
         )
 
     @mcp.tool(
-        description="Return a high-level performance summary for the active property, including top queries and top pages for the requested trailing window."
+        description="Return a high-level performance summary for the active property, including top queries and top pages for the requested trailing window. By default, this uses the tenant's default country filter when one is configured."
     )
     async def get_performance_overview(
-        days: Annotated[int, Field(description="How many trailing days to summarize, counting back from today.", ge=1, le=365)] = 28
+        days: Annotated[int, Field(description="How many trailing days to summarize, counting back from today.", ge=1, le=365)] = 28,
+        country_codes: Annotated[
+            list[str] | None,
+            Field(description="Optional ISO 3166-1 alpha-3 country codes to override the tenant default, for example ['BRA', 'PRT']."),
+        ] = None,
+        use_global_country_scope: Annotated[
+            bool,
+            Field(description="Set to true to ignore the tenant's default country filter and query global Search Console data."),
+        ] = False,
     ) -> dict:
         return await _run_with_context(
             mcp,
@@ -88,10 +127,12 @@ def register_gsc_tools(mcp, services: ToolServices) -> None:
             "get_performance_overview",
             _get_performance_overview,
             days=days,
+            country_codes=country_codes,
+            use_global_country_scope=use_global_country_scope,
         )
 
     @mcp.tool(
-        description="Compare two explicit Search Console date ranges for the active property using the same dimensions and row limit."
+        description="Compare two explicit Search Console date ranges for the active property using the same dimensions and row limit. By default, this uses the tenant's default country filter when one is configured."
     )
     async def compare_search_periods(
         period1_start: Annotated[str, Field(description="Inclusive start date for the first comparison window in YYYY-MM-DD format.")],
@@ -103,6 +144,14 @@ def register_gsc_tools(mcp, services: ToolServices) -> None:
             Field(description="Search Console dimensions to group by in both windows, such as ['query'] or ['page']."),
         ] = None,
         row_limit: Annotated[int, Field(description="Maximum number of rows to compare per window.", ge=1, le=500)] = 10,
+        country_codes: Annotated[
+            list[str] | None,
+            Field(description="Optional ISO 3166-1 alpha-3 country codes to override the tenant default, for example ['BRA', 'PRT']."),
+        ] = None,
+        use_global_country_scope: Annotated[
+            bool,
+            Field(description="Set to true to ignore the tenant's default country filter and query global Search Console data."),
+        ] = False,
     ) -> dict:
         return await _run_with_context(
             mcp,
@@ -115,15 +164,25 @@ def register_gsc_tools(mcp, services: ToolServices) -> None:
             period2_end=period2_end,
             dimensions=dimensions or ["query"],
             row_limit=row_limit,
+            country_codes=country_codes,
+            use_global_country_scope=use_global_country_scope,
         )
 
     @mcp.tool(
-        description="Return search queries that drove impressions and clicks to a specific page inside the active property over the trailing window."
+        description="Return search queries that drove impressions and clicks to a specific page inside the active property over the trailing window. By default, this uses the tenant's default country filter when one is configured."
     )
     async def get_search_by_page_query(
         page_url: Annotated[str, Field(description="Exact page URL to analyze within the active property.")],
         days: Annotated[int, Field(description="How many trailing days to query, counting back from today.", ge=1, le=365)] = 28,
         row_limit: Annotated[int, Field(description="Maximum number of query rows to return.", ge=1, le=500)] = 20,
+        country_codes: Annotated[
+            list[str] | None,
+            Field(description="Optional ISO 3166-1 alpha-3 country codes to override the tenant default, for example ['BRA', 'PRT']."),
+        ] = None,
+        use_global_country_scope: Annotated[
+            bool,
+            Field(description="Set to true to ignore the tenant's default country filter and query global Search Console data."),
+        ] = False,
     ) -> dict:
         return await _run_with_context(
             mcp,
@@ -133,6 +192,8 @@ def register_gsc_tools(mcp, services: ToolServices) -> None:
             page_url=page_url,
             days=days,
             row_limit=row_limit,
+            country_codes=country_codes,
+            use_global_country_scope=use_global_country_scope,
         )
 
     @mcp.tool(
@@ -210,6 +271,18 @@ async def _run_with_context(mcp, services: ToolServices, tool_name: str, handler
     session = services.session_factory()
     try:
         context = services.policy_service.resolve_context_for_request(session, request_context)
+        if tool_name in ANALYTICS_COUNTRY_TOOLS:
+            explicit_country_codes = kwargs.pop("country_codes", None)
+            use_global_country_scope = bool(kwargs.pop("use_global_country_scope", False))
+            effective_country_codes = _resolve_effective_country_codes(
+                session,
+                services,
+                tenant_id=context.tenant_id,
+                explicit_country_codes=explicit_country_codes,
+                use_global_country_scope=use_global_country_scope,
+                filters=kwargs.get("filters", []),
+            )
+            kwargs["effective_country_codes"] = effective_country_codes
         result = await handler(services, context.active_site_url or "", **kwargs)
         services.audit_service.record(session, request_context, tool_name, result, resolved_context=context)
         return result
@@ -239,6 +312,7 @@ async def _get_search_analytics(
     days: int,
     dimensions: list[str],
     row_limit: int,
+    effective_country_codes: list[str],
 ) -> dict:
     end_date = date.today()
     start_date = end_date - timedelta(days=days)
@@ -249,6 +323,7 @@ async def _get_search_analytics(
         "rowLimit": max(1, min(row_limit, 500)),
         "dataState": "all",
     }
+    _apply_country_filter_to_request(request, effective_country_codes)
     response = await services.gsc_client.query_search_analytics(site_url, request)
     rows = response.get("rows", [])
     return {
@@ -256,6 +331,7 @@ async def _get_search_analytics(
         "start_date": request["startDate"],
         "end_date": request["endDate"],
         "dimensions": dimensions,
+        "applied_country_codes": effective_country_codes,
         "rows": rows,
         "totals": _summarize_rows(rows),
     }
@@ -273,6 +349,7 @@ async def _get_advanced_search_analytics(
     filters: list[dict[str, str]],
     aggregation_type: str | None,
     data_state: str,
+    effective_country_codes: list[str],
 ) -> dict:
     request: dict[str, Any] = {
         "startDate": start_date,
@@ -282,8 +359,9 @@ async def _get_advanced_search_analytics(
         "startRow": max(0, start_row),
         "dataState": data_state,
     }
-    if filters:
-        request["dimensionFilterGroups"] = [{"groupType": "and", "filters": filters}]
+    merged_filters = _merge_country_filter(filters, effective_country_codes)
+    if merged_filters:
+        request["dimensionFilterGroups"] = [{"groupType": "and", "filters": merged_filters}]
     if aggregation_type:
         request["aggregationType"] = aggregation_type
     response = await services.gsc_client.query_search_analytics(site_url, request)
@@ -291,19 +369,41 @@ async def _get_advanced_search_analytics(
     return {
         "site_url": site_url,
         "request": request,
+        "applied_country_codes": effective_country_codes,
         "rows": rows,
         "response_aggregation_type": response.get("responseAggregationType"),
         "totals": _summarize_rows(rows),
     }
 
 
-async def _get_performance_overview(services: ToolServices, site_url: str, *, days: int) -> dict:
+async def _get_performance_overview(
+    services: ToolServices,
+    site_url: str,
+    *,
+    days: int,
+    effective_country_codes: list[str],
+) -> dict:
     dimensions = ["query"]
-    analytics = await _get_search_analytics(services, site_url, days=days, dimensions=dimensions, row_limit=10)
-    page_breakdown = await _get_search_analytics(services, site_url, days=days, dimensions=["page"], row_limit=10)
+    analytics = await _get_search_analytics(
+        services,
+        site_url,
+        days=days,
+        dimensions=dimensions,
+        row_limit=10,
+        effective_country_codes=effective_country_codes,
+    )
+    page_breakdown = await _get_search_analytics(
+        services,
+        site_url,
+        days=days,
+        dimensions=["page"],
+        row_limit=10,
+        effective_country_codes=effective_country_codes,
+    )
     return {
         "site_url": site_url,
         "window_days": days,
+        "applied_country_codes": effective_country_codes,
         "summary": analytics["totals"],
         "top_queries": analytics["rows"],
         "top_pages": page_breakdown["rows"],
@@ -320,6 +420,7 @@ async def _compare_search_periods(
     period2_end: str,
     dimensions: list[str],
     row_limit: int,
+    effective_country_codes: list[str],
 ) -> dict:
     first = await _get_advanced_search_analytics(
         services,
@@ -332,6 +433,7 @@ async def _compare_search_periods(
         filters=[],
         aggregation_type=None,
         data_state="all",
+        effective_country_codes=effective_country_codes,
     )
     second = await _get_advanced_search_analytics(
         services,
@@ -344,6 +446,7 @@ async def _compare_search_periods(
         filters=[],
         aggregation_type=None,
         data_state="all",
+        effective_country_codes=effective_country_codes,
     )
     first_rows = {tuple(row.get("keys", [])): row for row in first["rows"]}
     second_rows = {tuple(row.get("keys", [])): row for row in second["rows"]}
@@ -374,6 +477,7 @@ async def _compare_search_periods(
         "dimensions": dimensions,
         "period1": {"start": period1_start, "end": period1_end},
         "period2": {"start": period2_start, "end": period2_end},
+        "applied_country_codes": effective_country_codes,
         "rows": comparison[:row_limit],
     }
 
@@ -385,6 +489,7 @@ async def _get_search_by_page_query(
     page_url: str,
     days: int,
     row_limit: int,
+    effective_country_codes: list[str],
 ) -> dict:
     end_date = date.today()
     start_date = end_date - timedelta(days=days)
@@ -395,7 +500,10 @@ async def _get_search_by_page_query(
         "dimensionFilterGroups": [
             {
                 "groupType": "and",
-                "filters": [{"dimension": "page", "operator": "equals", "expression": page_url}],
+                "filters": _merge_country_filter(
+                    [{"dimension": "page", "operator": "equals", "expression": page_url}],
+                    effective_country_codes,
+                ),
             }
         ],
         "rowLimit": max(1, min(row_limit, 500)),
@@ -408,6 +516,7 @@ async def _get_search_by_page_query(
         "page_url": page_url,
         "start_date": request["startDate"],
         "end_date": request["endDate"],
+        "applied_country_codes": effective_country_codes,
         "rows": rows,
         "totals": _summarize_rows(rows),
     }
@@ -477,3 +586,54 @@ def _summarize_rows(rows: list[dict[str, Any]]) -> dict[str, float]:
         "ctr": ctr,
         "avg_position": avg_position,
     }
+
+
+def _resolve_effective_country_codes(
+    session: Session,
+    services: ToolServices,
+    *,
+    tenant_id: str | None,
+    explicit_country_codes: list[str] | None,
+    use_global_country_scope: bool,
+    filters: list[dict[str, str]] | None,
+) -> list[str]:
+    if use_global_country_scope:
+        return []
+    if explicit_country_codes:
+        return normalize_country_codes(explicit_country_codes)
+    if filters and any(filter_item.get("dimension") == "country" for filter_item in filters):
+        return []
+    if not tenant_id:
+        return []
+    policy = services.policy_service.get_policy(session, tenant_id)
+    return list(policy.default_country_codes or [])
+
+
+def _merge_country_filter(filters: list[dict[str, str]], country_codes: list[str]) -> list[dict[str, str]]:
+    merged_filters = [dict(item) for item in filters]
+    if not country_codes or any(item.get("dimension") == "country" for item in merged_filters):
+        return merged_filters
+
+    if len(country_codes) == 1:
+        merged_filters.append(
+            {
+                "dimension": "country",
+                "operator": "equals",
+                "expression": country_codes[0],
+            }
+        )
+    else:
+        merged_filters.append(
+            {
+                "dimension": "country",
+                "operator": "includingRegex",
+                "expression": "|".join(country_codes),
+            }
+        )
+    return merged_filters
+
+
+def _apply_country_filter_to_request(request: dict[str, Any], country_codes: list[str]) -> None:
+    filters = _merge_country_filter([], country_codes)
+    if filters:
+        request["dimensionFilterGroups"] = [{"groupType": "and", "filters": filters}]

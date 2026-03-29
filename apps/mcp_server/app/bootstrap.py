@@ -19,6 +19,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--tenant-name")
     parser.add_argument("--default-site-url")
     parser.add_argument("--allowed-site-urls", default="")
+    parser.add_argument("--default-country-codes", default="")
     parser.add_argument("--worker-type", choices=[item.value for item in WorkerType], required=True)
     parser.add_argument("--worker-key-id", required=True)
     parser.add_argument("--worker-secret", required=True)
@@ -44,6 +45,7 @@ def main() -> None:
                 worker_secret=args.worker_secret,
                 allowed_site_urls=parse_csv(args.allowed_site_urls),
                 default_site_url=args.default_site_url,
+                default_country_codes=parse_csv(args.default_country_codes),
             )
         else:
             credential = upsert_worker_credential(

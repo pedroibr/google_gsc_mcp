@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+import re
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -20,6 +21,9 @@ from app.db.models import (
 )
 
 
+COUNTRY_CODE_RE = re.compile(r"^[A-Z]{3}$")
+
+
 def parse_csv(value: str) -> list[str]:
     return [item.strip() for item in value.split(",") if item.strip()]
 
@@ -32,6 +36,14 @@ def pick_default(explicit_default: str | None, site_urls: Sequence[str]) -> str 
     return None
 
 
+def normalize_country_codes(country_codes: Sequence[str]) -> list[str]:
+    normalized = sorted({code.strip().upper() for code in country_codes if code.strip()})
+    invalid = [code for code in normalized if not COUNTRY_CODE_RE.fullmatch(code)]
+    if invalid:
+        raise ValueError("default_country_codes must contain only ISO 3166-1 alpha-3 uppercase codes")
+    return normalized
+
+
 def list_tenants_payload(session: Session) -> list[dict[str, object]]:
     rows = session.scalars(select(Tenant).order_by(Tenant.slug)).all()
     return [
@@ -41,6 +53,7 @@ def list_tenants_payload(session: Session) -> list[dict[str, object]]:
             "display_name": tenant.display_name,
             "status": tenant.status.value,
             "default_site_url": tenant.default_site_url,
+            "default_country_codes": list(tenant.default_country_codes or []),
         }
         for tenant in rows
     ]
@@ -62,6 +75,7 @@ def show_tenant_payload(session: Session, tenant_id: str) -> dict[str, object]:
             "display_name": tenant.display_name,
             "status": tenant.status.value,
             "default_site_url": tenant.default_site_url,
+            "default_country_codes": list(tenant.default_country_codes or []),
             "created_at": tenant.created_at,
             "updated_at": tenant.updated_at,
         },
@@ -187,6 +201,7 @@ def upsert_client_tenant(
     worker_secret: str,
     allowed_site_urls: Sequence[str],
     default_site_url: str | None,
+    default_country_codes: Sequence[str],
 ) -> dict[str, object]:
     normalized_site_urls = [site_url.strip() for site_url in allowed_site_urls if site_url.strip()]
     if not normalized_site_urls:
@@ -195,6 +210,7 @@ def upsert_client_tenant(
     resolved_default = pick_default(default_site_url, normalized_site_urls)
     if resolved_default not in normalized_site_urls:
         raise ValueError("default_site_url must be included in allowed_site_urls")
+    normalized_country_codes = normalize_country_codes(default_country_codes)
 
     tenant = session.get(Tenant, tenant_id)
     if tenant is None:
@@ -204,6 +220,7 @@ def upsert_client_tenant(
     tenant.slug = tenant_slug
     tenant.display_name = tenant_name
     tenant.default_site_url = resolved_default
+    tenant.default_country_codes = normalized_country_codes
 
     _replace_site_policies(
         session,
@@ -227,4 +244,5 @@ def upsert_client_tenant(
         "worker_key_id": credential.key_id,
         "allowed_site_urls": normalized_site_urls,
         "default_site_url": resolved_default,
+        "default_country_codes": normalized_country_codes,
     }

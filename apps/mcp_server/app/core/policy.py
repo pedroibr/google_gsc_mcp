@@ -11,6 +11,7 @@ from app.db.models import Tenant, TenantAssetPolicy
 class TenantPolicySnapshot(BaseModel):
     tenant_id: str
     default_site_url: str | None
+    default_country_codes: list[str]
     allowed_site_urls: list[str]
 
 
@@ -28,6 +29,7 @@ class PolicyService:
         return TenantPolicySnapshot(
             tenant_id=tenant_id,
             default_site_url=tenant.default_site_url,
+            default_country_codes=list(tenant.default_country_codes or []),
             allowed_site_urls=[row.site_url for row in rows],
         )
 

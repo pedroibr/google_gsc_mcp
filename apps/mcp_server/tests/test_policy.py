@@ -22,6 +22,14 @@ def test_client_policy_uses_default_site(seeded_db):
     assert resolved.active_site_url == "sc-domain:luis.com"
 
 
+def test_policy_exposes_default_country_codes(seeded_db):
+    service = PolicyService()
+
+    policy = service.get_policy(seeded_db, "tenant_luis")
+
+    assert policy.default_country_codes == ["BRA", "PRT"]
+
+
 def test_policy_rejects_site_outside_allowlist(seeded_db):
     service = PolicyService()
 

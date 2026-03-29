@@ -38,6 +38,7 @@ class Tenant(Base):
     display_name: Mapped[str] = mapped_column(String(255))
     status: Mapped[TenantStatus] = mapped_column(SqlEnum(TenantStatus), default=TenantStatus.active)
     default_site_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    default_country_codes: Mapped[list[str]] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 

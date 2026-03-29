@@ -23,6 +23,7 @@ class ClientTenantUpsertRequest(BaseModel):
     worker_secret: str
     allowed_site_urls: list[str] = Field(default_factory=list)
     default_site_url: str | None = None
+    default_country_codes: list[str] = Field(default_factory=list)
 
 
 def create_admin_api_router(settings: Settings, session_factory: sessionmaker[Session]) -> APIRouter:
@@ -67,6 +68,7 @@ def create_admin_api_router(settings: Settings, session_factory: sessionmaker[Se
                 worker_secret=payload.worker_secret,
                 allowed_site_urls=payload.allowed_site_urls,
                 default_site_url=payload.default_site_url,
+                default_country_codes=payload.default_country_codes,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc

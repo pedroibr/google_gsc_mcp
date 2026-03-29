@@ -54,6 +54,7 @@ def seeded_db(session: Session, settings: Settings) -> Session:
         display_name="Luis SEO",
         status=TenantStatus.active,
         default_site_url="sc-domain:luis.com",
+        default_country_codes=["BRA", "PRT"],
     )
     session.add(tenant)
     session.add_all(
