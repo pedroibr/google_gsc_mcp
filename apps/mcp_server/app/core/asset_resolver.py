@@ -81,7 +81,7 @@ class AssetResolver:
                 "context": context.model_dump(),
             }
 
-        candidates = self.search_properties(session, query=query, limit=limit)
+        candidates = self.search_properties(session, query=query, limit=limit, mapped_only=True)
         if not candidates:
             return {
                 "resolved": False,
@@ -138,11 +138,14 @@ class AssetResolver:
         limit: int = 10,
         *,
         tenant_id: str | None = None,
+        mapped_only: bool = False,
     ) -> list[PropertySearchCandidate]:
         normalized = normalize_query(query)
         statement = select(AssetDirectory)
         if tenant_id is not None:
             statement = statement.where(AssetDirectory.tenant_id == tenant_id)
+        elif mapped_only:
+            statement = statement.where(AssetDirectory.tenant_id.is_not(None))
         rows = session.scalars(statement).all()
         candidates: list[PropertySearchCandidate] = []
         for row in rows:

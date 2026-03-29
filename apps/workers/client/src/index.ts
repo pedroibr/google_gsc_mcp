@@ -21,10 +21,12 @@ const encoder = new TextEncoder();
 const contextStore = new Map<string, Record<string, unknown>>();
 const CLIENT_HIDDEN_TOOLS = new Set([
   "list_accessible_contexts",
+  "list_tenant_contexts",
   "search_properties",
   "select_client_context",
   "select_property_context",
-  "sync_accessible_properties"
+  "sync_accessible_properties",
+  "sync_account_properties"
 ]);
 const CLIENT_WRITE_TOOLS = new Set<string>();
 

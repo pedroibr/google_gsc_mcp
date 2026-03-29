@@ -20,7 +20,9 @@ from app.tools.services import ToolServices
 
 
 def register_context_tools(mcp, services: ToolServices) -> None:
-    @mcp.tool()
+    @mcp.tool(
+        description="Client-only. List the Search Console properties already assigned to the current tenant."
+    )
     def list_my_properties(limit: int = 50) -> dict:
         request_context = get_request_context(mcp)
         if request_context.execution_profile != ExecutionProfile.client_scoped:
@@ -39,7 +41,9 @@ def register_context_tools(mcp, services: ToolServices) -> None:
         finally:
             session.close()
 
-    @mcp.tool()
+    @mcp.tool(
+        description="Client-only. Resolve and activate one of the current tenant's allowed properties from a short query."
+    )
     def select_my_property(query: str, limit: int = 10) -> dict:
         request_context = get_request_context(mcp)
         if request_context.execution_profile != ExecutionProfile.client_scoped:
@@ -75,42 +79,55 @@ def register_context_tools(mcp, services: ToolServices) -> None:
         finally:
             session.close()
 
-    @mcp.tool()
+    @mcp.tool(
+        name="search_properties",
+        description="Admin-only. Search published tenant properties already mapped inside this MCP. Use this for day-to-day lookup of existing clients and properties."
+    )
     def search_properties(query: str, limit: int = 10) -> dict:
         request_context = get_request_context(mcp)
         if request_context.execution_profile != ExecutionProfile.admin_multi_asset:
             raise PermissionError("search_properties is available only to admin workers")
         session = services.session_factory()
         try:
-            results = services.asset_resolver.search_properties(session, query=query, limit=limit)
+            results = services.asset_resolver.search_properties(
+                session,
+                query=query,
+                limit=limit,
+                mapped_only=True,
+            )
             return {"query": query, "candidates": [result.model_dump() for result in results]}
         finally:
             session.close()
 
-    @mcp.tool()
-    def list_accessible_contexts(limit: int = 100) -> dict:
+    @mcp.tool(
+        name="list_tenant_contexts",
+        description="Admin-only. List the tenant contexts currently published in this MCP, with each tenant's default property."
+    )
+    def list_tenant_contexts(limit: int = 100) -> dict:
         request_context = get_request_context(mcp)
         if request_context.execution_profile != ExecutionProfile.admin_multi_asset:
-            raise PermissionError("list_accessible_contexts is available only to admin workers")
+            raise PermissionError("list_tenant_contexts is available only to admin workers")
         session = services.session_factory()
         try:
             rows = services.asset_resolver.list_accessible_contexts(session, limit=limit)
             result = {"contexts": rows, "meta": {"limit": max(1, min(limit, 500))}}
-            services.audit_service.record(session, request_context, "list_accessible_contexts", result)
+            services.audit_service.record(session, request_context, "list_tenant_contexts", result)
             return result
         except Exception as exc:
             services.audit_service.record(
                 session,
                 request_context,
-                "list_accessible_contexts",
-                build_failure_summary(exc, step="list_accessible_contexts"),
+                "list_tenant_contexts",
+                build_failure_summary(exc, step="list_tenant_contexts"),
                 status="error",
             )
             raise
         finally:
             session.close()
 
-    @mcp.tool()
+    @mcp.tool(
+        description="Admin-only. Resolve and activate a tenant context from a tenant name or one of its mapped properties."
+    )
     def select_client_context(query: str, limit: int = 10) -> dict:
         request_context = get_request_context(mcp)
         if request_context.execution_profile != ExecutionProfile.admin_multi_asset:
@@ -141,7 +158,9 @@ def register_context_tools(mcp, services: ToolServices) -> None:
         finally:
             session.close()
 
-    @mcp.tool()
+    @mcp.tool(
+        description="Admin-only. Explicitly activate a tenant property when you already know the property reference."
+    )
     def select_property_context(property_reference: str) -> dict:
         request_context = get_request_context(mcp)
         if request_context.execution_profile != ExecutionProfile.admin_multi_asset:
@@ -175,11 +194,14 @@ def register_context_tools(mcp, services: ToolServices) -> None:
         finally:
             session.close()
 
-    @mcp.tool()
-    async def sync_accessible_properties() -> dict:
+    @mcp.tool(
+        name="sync_account_properties",
+        description="Admin-only maintenance tool. Refresh the raw Search Console property inventory visible to the connected Google account. Use this after onboarding or permissions changes, not for routine tenant lookup."
+    )
+    async def sync_account_properties() -> dict:
         request_context = get_request_context(mcp)
         if request_context.execution_profile != ExecutionProfile.admin_multi_asset:
-            raise PermissionError("sync_accessible_properties is available only to admin workers")
+            raise PermissionError("sync_account_properties is available only to admin workers")
         session = services.session_factory()
         try:
             response = await services.gsc_client.list_sites()
@@ -216,21 +238,21 @@ def register_context_tools(mcp, services: ToolServices) -> None:
 
             session.commit()
             result = {"status": "ok", "synced_properties": synced}
-            services.audit_service.record(session, request_context, "sync_accessible_properties", result)
+            services.audit_service.record(session, request_context, "sync_account_properties", result)
             return result
         except Exception as exc:
             services.audit_service.record(
                 session,
                 request_context,
-                "sync_accessible_properties",
-                build_failure_summary(exc, step="sync_accessible_properties"),
+                "sync_account_properties",
+                build_failure_summary(exc, step="sync_account_properties"),
                 status="error",
             )
             raise
         finally:
             session.close()
 
-    @mcp.tool()
+    @mcp.tool(description="Return the currently active operational context for this MCP session.")
     def get_active_context() -> dict:
         request_context = get_request_context(mcp)
         session = services.session_factory()
@@ -240,7 +262,7 @@ def register_context_tools(mcp, services: ToolServices) -> None:
         finally:
             session.close()
 
-    @mcp.tool()
+    @mcp.tool(description="Clear the active operational context for this MCP session.")
     def clear_active_context() -> dict:
         request_context = get_request_context(mcp)
         session = services.session_factory()

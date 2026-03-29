@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from app.core.asset_resolver import AssetResolver, normalize_query
+from app.db.models import AssetDirectory
 from app.db.models import Tenant
 
 
@@ -52,3 +53,23 @@ def test_resolve_context_from_client_query_matches_hyphenated_tenant_name(seeded
     assert result["resolved"] is True
     assert result["match_type"] == "tenant"
     assert result["tenant"]["display_name"] == "Luis-SEO"
+
+
+def test_search_properties_can_exclude_unmapped_inventory(seeded_db):
+    resolver = AssetResolver()
+    seeded_db.add(
+        AssetDirectory(
+            site_url="sc-domain:infrex-unmapped.com",
+            property_type="domain",
+            permission_level="siteOwner",
+            display_name="infrex unmapped",
+            normalized_name=normalize_query("infrex unmapped"),
+            tenant_id=None,
+            metadata_json={"siteUrl": "sc-domain:infrex-unmapped.com"},
+        )
+    )
+    seeded_db.commit()
+
+    results = resolver.search_properties(seeded_db, "infrex", limit=10, mapped_only=True)
+
+    assert results == []
