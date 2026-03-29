@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import Annotated, Any
 
-from pydantic import Field
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.context import get_request_context
@@ -19,6 +19,16 @@ ANALYTICS_COUNTRY_TOOLS = {
     "compare_search_periods",
     "get_search_by_page_query",
 }
+
+
+class SearchAnalyticsDimensionFilter(BaseModel):
+    dimension: str = Field(
+        description="Search Console dimension to filter on, for example 'query', 'page', 'country', 'device', or 'searchAppearance'."
+    )
+    operator: str = Field(
+        description="Filter operator, for example 'equals', 'notEquals', 'contains', 'notContains', 'includingRegex', or 'excludingRegex'."
+    )
+    expression: str = Field(description="Filter value or regex expression to match against the chosen dimension.")
 
 
 def register_gsc_tools(mcp, services: ToolServices) -> None:
@@ -70,8 +80,10 @@ def register_gsc_tools(mcp, services: ToolServices) -> None:
         row_limit: Annotated[int, Field(description="Maximum number of rows to return from Search Console.", ge=1, le=25000)] = 100,
         start_row: Annotated[int, Field(description="Pagination offset for Search Console rows.", ge=0)] = 0,
         filters: Annotated[
-            list[dict[str, str]] | None,
-            Field(description="Optional Search Console dimension filters. Each filter should include keys like dimension, operator, and expression."),
+            list[SearchAnalyticsDimensionFilter] | None,
+            Field(
+                description="Optional Search Console dimension filters. Each filter includes 'dimension', 'operator', and 'expression'."
+            ),
         ] = None,
         aggregation_type: Annotated[
             str | None,
@@ -100,7 +112,7 @@ def register_gsc_tools(mcp, services: ToolServices) -> None:
             dimensions=dimensions or ["query"],
             row_limit=row_limit,
             start_row=start_row,
-            filters=filters or [],
+            filters=[filter_item.model_dump() for filter_item in (filters or [])],
             aggregation_type=aggregation_type,
             data_state=data_state,
             country_codes=country_codes,
