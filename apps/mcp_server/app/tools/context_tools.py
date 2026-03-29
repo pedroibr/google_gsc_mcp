@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from typing import Annotated
+
+from pydantic import Field
 from sqlalchemy import select
 
 from app.core.asset_resolver import (
@@ -23,7 +26,9 @@ def register_context_tools(mcp, services: ToolServices) -> None:
     @mcp.tool(
         description="Client-only. List the Search Console properties already assigned to the current tenant."
     )
-    def list_my_properties(limit: int = 50) -> dict:
+    def list_my_properties(
+        limit: Annotated[int, Field(description="Maximum number of tenant-mapped properties to return.", ge=1, le=500)] = 50
+    ) -> dict:
         request_context = get_request_context(mcp)
         if request_context.execution_profile != ExecutionProfile.client_scoped:
             raise PermissionError("list_my_properties is available only to client workers")
@@ -44,7 +49,10 @@ def register_context_tools(mcp, services: ToolServices) -> None:
     @mcp.tool(
         description="Client-only. Resolve and activate one of the current tenant's allowed properties from a short query."
     )
-    def select_my_property(query: str, limit: int = 10) -> dict:
+    def select_my_property(
+        query: Annotated[str, Field(description="Short property lookup string, such as a domain, URL-prefix, or part of the display name.")],
+        limit: Annotated[int, Field(description="Maximum number of candidates to consider during resolution.", ge=1, le=100)] = 10,
+    ) -> dict:
         request_context = get_request_context(mcp)
         if request_context.execution_profile != ExecutionProfile.client_scoped:
             raise PermissionError("select_my_property is available only to client workers")
@@ -83,7 +91,10 @@ def register_context_tools(mcp, services: ToolServices) -> None:
         name="search_properties",
         description="Admin-only. Search published tenant properties already mapped inside this MCP. Use this for day-to-day lookup of existing clients and properties."
     )
-    def search_properties(query: str, limit: int = 10) -> dict:
+    def search_properties(
+        query: Annotated[str, Field(description="Short lookup string for an existing client or mapped property.")],
+        limit: Annotated[int, Field(description="Maximum number of candidates to return.", ge=1, le=100)] = 10,
+    ) -> dict:
         request_context = get_request_context(mcp)
         if request_context.execution_profile != ExecutionProfile.admin_multi_asset:
             raise PermissionError("search_properties is available only to admin workers")
@@ -103,7 +114,9 @@ def register_context_tools(mcp, services: ToolServices) -> None:
         name="list_tenant_contexts",
         description="Admin-only. List the tenant contexts currently published in this MCP, with each tenant's default property."
     )
-    def list_tenant_contexts(limit: int = 100) -> dict:
+    def list_tenant_contexts(
+        limit: Annotated[int, Field(description="Maximum number of tenant contexts to return.", ge=1, le=500)] = 100
+    ) -> dict:
         request_context = get_request_context(mcp)
         if request_context.execution_profile != ExecutionProfile.admin_multi_asset:
             raise PermissionError("list_tenant_contexts is available only to admin workers")
@@ -128,7 +141,10 @@ def register_context_tools(mcp, services: ToolServices) -> None:
     @mcp.tool(
         description="Admin-only. Resolve and activate a tenant context from a tenant name or one of its mapped properties."
     )
-    def select_client_context(query: str, limit: int = 10) -> dict:
+    def select_client_context(
+        query: Annotated[str, Field(description="Short tenant lookup string, such as a client name, slug, or mapped property reference.")],
+        limit: Annotated[int, Field(description="Maximum number of candidates to consider during tenant resolution.", ge=1, le=100)] = 10,
+    ) -> dict:
         request_context = get_request_context(mcp)
         if request_context.execution_profile != ExecutionProfile.admin_multi_asset:
             raise PermissionError("select_client_context is available only to admin workers")
@@ -161,7 +177,9 @@ def register_context_tools(mcp, services: ToolServices) -> None:
     @mcp.tool(
         description="Admin-only. Explicitly activate a tenant property when you already know the property reference."
     )
-    def select_property_context(property_reference: str) -> dict:
+    def select_property_context(
+        property_reference: Annotated[str, Field(description="Exact property reference to activate, such as 'sc-domain:example.com' or a URL-prefix property.")]
+    ) -> dict:
         request_context = get_request_context(mcp)
         if request_context.execution_profile != ExecutionProfile.admin_multi_asset:
             raise PermissionError("select_property_context is available only to admin workers")

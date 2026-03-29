@@ -29,6 +29,25 @@ const CLIENT_HIDDEN_TOOLS = new Set([
   "sync_account_properties"
 ]);
 const CLIENT_WRITE_TOOLS = new Set<string>();
+const CLIENT_READ_ONLY_TOOLS = new Set([
+  "list_my_properties",
+  "get_active_context",
+  "get_property_details",
+  "get_search_analytics",
+  "get_advanced_search_analytics",
+  "get_performance_overview",
+  "compare_search_periods",
+  "get_search_by_page_query",
+  "inspect_url",
+  "batch_url_inspection",
+  "check_indexing_issues",
+  "get_sitemaps"
+]);
+const CLIENT_IDEMPOTENT_TOOLS = new Set([
+  ...CLIENT_READ_ONLY_TOOLS,
+  "clear_active_context",
+  "select_my_property"
+]);
 
 type JsonRpcLike = {
   jsonrpc?: string;
@@ -204,16 +223,10 @@ function filterClientToolsList(responseText: string, env: Env): string {
 }
 
 function buildToolAnnotations(toolName: string): Record<string, boolean> {
-  const destructive = false;
-  const readOnlyPrefixes = ["get_", "search_", "list_"];
-  const readOnlyNames = new Set(["get_active_context"]);
-  const idempotentNames = new Set(["get_active_context", "clear_active_context", "select_my_property"]);
-  const readOnly = readOnlyPrefixes.some((prefix) => toolName.startsWith(prefix)) || readOnlyNames.has(toolName);
-
   return {
-    readOnlyHint: readOnly,
-    destructiveHint: destructive,
-    idempotentHint: readOnly || idempotentNames.has(toolName),
+    readOnlyHint: CLIENT_READ_ONLY_TOOLS.has(toolName),
+    destructiveHint: false,
+    idempotentHint: CLIENT_IDEMPOTENT_TOOLS.has(toolName),
     openWorldHint: false
   };
 }

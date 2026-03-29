@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
-from typing import Any
+from typing import Annotated, Any
+
+from pydantic import Field
 
 from app.core.context import get_request_context
 from app.tools.error_handling import build_failure_summary
@@ -9,15 +11,20 @@ from app.tools.services import ToolServices
 
 
 def register_gsc_tools(mcp, services: ToolServices) -> None:
-    @mcp.tool()
+    @mcp.tool(description="Return Search Console property metadata for the active property in the current MCP session.")
     async def get_property_details() -> dict:
         return await _run_with_context(mcp, services, "get_property_details", _get_property_details)
 
-    @mcp.tool()
+    @mcp.tool(
+        description="Return a compact Search Console performance slice for the active property over the last N days, grouped by the requested dimensions."
+    )
     async def get_search_analytics(
-        days: int = 28,
-        dimensions: list[str] | None = None,
-        row_limit: int = 20,
+        days: Annotated[int, Field(description="How many trailing days to query, counting back from today.", ge=1, le=365)] = 28,
+        dimensions: Annotated[
+            list[str] | None,
+            Field(description="Search Console dimensions to group by, for example ['query'], ['page'], or ['query', 'page']."),
+        ] = None,
+        row_limit: Annotated[int, Field(description="Maximum number of result rows to return.", ge=1, le=500)] = 20,
     ) -> dict:
         return await _run_with_context(
             mcp,
@@ -29,16 +36,30 @@ def register_gsc_tools(mcp, services: ToolServices) -> None:
             row_limit=row_limit,
         )
 
-    @mcp.tool()
+    @mcp.tool(
+        description="Run an advanced Search Console Search Analytics query for the active property with an explicit date range, dimensions, pagination, and optional filters."
+    )
     async def get_advanced_search_analytics(
-        start_date: str,
-        end_date: str,
-        dimensions: list[str] | None = None,
-        row_limit: int = 100,
-        start_row: int = 0,
-        filters: list[dict[str, str]] | None = None,
-        aggregation_type: str | None = None,
-        data_state: str = "all",
+        start_date: Annotated[str, Field(description="Inclusive start date in YYYY-MM-DD format.")],
+        end_date: Annotated[str, Field(description="Inclusive end date in YYYY-MM-DD format.")],
+        dimensions: Annotated[
+            list[str] | None,
+            Field(description="Search Console dimensions to group by, for example ['query'], ['page'], or ['country']."),
+        ] = None,
+        row_limit: Annotated[int, Field(description="Maximum number of rows to return from Search Console.", ge=1, le=25000)] = 100,
+        start_row: Annotated[int, Field(description="Pagination offset for Search Console rows.", ge=0)] = 0,
+        filters: Annotated[
+            list[dict[str, str]] | None,
+            Field(description="Optional Search Console dimension filters. Each filter should include keys like dimension, operator, and expression."),
+        ] = None,
+        aggregation_type: Annotated[
+            str | None,
+            Field(description="Optional Search Console aggregation type, for example 'auto' or 'byPage'."),
+        ] = None,
+        data_state: Annotated[
+            str,
+            Field(description="Search Console data state, usually 'all' or 'final'."),
+        ] = "all",
     ) -> dict:
         return await _run_with_context(
             mcp,
@@ -55,8 +76,12 @@ def register_gsc_tools(mcp, services: ToolServices) -> None:
             data_state=data_state,
         )
 
-    @mcp.tool()
-    async def get_performance_overview(days: int = 28) -> dict:
+    @mcp.tool(
+        description="Return a high-level performance summary for the active property, including top queries and top pages for the requested trailing window."
+    )
+    async def get_performance_overview(
+        days: Annotated[int, Field(description="How many trailing days to summarize, counting back from today.", ge=1, le=365)] = 28
+    ) -> dict:
         return await _run_with_context(
             mcp,
             services,
@@ -65,14 +90,19 @@ def register_gsc_tools(mcp, services: ToolServices) -> None:
             days=days,
         )
 
-    @mcp.tool()
+    @mcp.tool(
+        description="Compare two explicit Search Console date ranges for the active property using the same dimensions and row limit."
+    )
     async def compare_search_periods(
-        period1_start: str,
-        period1_end: str,
-        period2_start: str,
-        period2_end: str,
-        dimensions: list[str] | None = None,
-        row_limit: int = 10,
+        period1_start: Annotated[str, Field(description="Inclusive start date for the first comparison window in YYYY-MM-DD format.")],
+        period1_end: Annotated[str, Field(description="Inclusive end date for the first comparison window in YYYY-MM-DD format.")],
+        period2_start: Annotated[str, Field(description="Inclusive start date for the second comparison window in YYYY-MM-DD format.")],
+        period2_end: Annotated[str, Field(description="Inclusive end date for the second comparison window in YYYY-MM-DD format.")],
+        dimensions: Annotated[
+            list[str] | None,
+            Field(description="Search Console dimensions to group by in both windows, such as ['query'] or ['page']."),
+        ] = None,
+        row_limit: Annotated[int, Field(description="Maximum number of rows to compare per window.", ge=1, le=500)] = 10,
     ) -> dict:
         return await _run_with_context(
             mcp,
@@ -87,8 +117,14 @@ def register_gsc_tools(mcp, services: ToolServices) -> None:
             row_limit=row_limit,
         )
 
-    @mcp.tool()
-    async def get_search_by_page_query(page_url: str, days: int = 28, row_limit: int = 20) -> dict:
+    @mcp.tool(
+        description="Return search queries that drove impressions and clicks to a specific page inside the active property over the trailing window."
+    )
+    async def get_search_by_page_query(
+        page_url: Annotated[str, Field(description="Exact page URL to analyze within the active property.")],
+        days: Annotated[int, Field(description="How many trailing days to query, counting back from today.", ge=1, le=365)] = 28,
+        row_limit: Annotated[int, Field(description="Maximum number of query rows to return.", ge=1, le=500)] = 20,
+    ) -> dict:
         return await _run_with_context(
             mcp,
             services,
@@ -99,8 +135,16 @@ def register_gsc_tools(mcp, services: ToolServices) -> None:
             row_limit=row_limit,
         )
 
-    @mcp.tool()
-    async def inspect_url(page_url: str, language_code: str | None = None) -> dict:
+    @mcp.tool(
+        description="Run a live URL Inspection request for a single page URL in the active property."
+    )
+    async def inspect_url(
+        page_url: Annotated[str, Field(description="Exact URL to inspect with the Search Console URL Inspection API.")],
+        language_code: Annotated[
+            str | None,
+            Field(description="Optional BCP-47 language code to localize inspection messages, for example 'en-US'."),
+        ] = None,
+    ) -> dict:
         return await _run_with_context(
             mcp,
             services,
@@ -110,8 +154,16 @@ def register_gsc_tools(mcp, services: ToolServices) -> None:
             language_code=language_code,
         )
 
-    @mcp.tool()
-    async def batch_url_inspection(urls: list[str], language_code: str | None = None) -> dict:
+    @mcp.tool(
+        description="Run live URL Inspection requests for up to 10 URLs in the active property and return the results as a batch."
+    )
+    async def batch_url_inspection(
+        urls: Annotated[list[str], Field(description="List of exact URLs to inspect. The tool evaluates up to 10 URLs per call.")],
+        language_code: Annotated[
+            str | None,
+            Field(description="Optional BCP-47 language code to localize inspection messages, for example 'en-US'."),
+        ] = None,
+    ) -> dict:
         return await _run_with_context(
             mcp,
             services,
@@ -121,8 +173,12 @@ def register_gsc_tools(mcp, services: ToolServices) -> None:
             language_code=language_code,
         )
 
-    @mcp.tool()
-    async def check_indexing_issues(urls: list[str]) -> dict:
+    @mcp.tool(
+        description="Inspect up to 10 URLs in the active property and return only the ones whose coverage state is not fully indexed."
+    )
+    async def check_indexing_issues(
+        urls: Annotated[list[str], Field(description="List of exact URLs to inspect for indexing problems. The tool evaluates up to 10 URLs per call.")]
+    ) -> dict:
         return await _run_with_context(
             mcp,
             services,
@@ -131,9 +187,15 @@ def register_gsc_tools(mcp, services: ToolServices) -> None:
             urls=urls,
         )
 
-    @mcp.tool()
-    async def get_sitemaps(sitemap_index: str | None = None) -> dict:
-        """Return the Search Console sitemap summary for the active property. This does not parse raw XML or infer CMS post/page types."""
+    @mcp.tool(
+        description="Return the Search Console sitemap summary for the active property. This does not parse raw XML or infer CMS post/page types."
+    )
+    async def get_sitemaps(
+        sitemap_index: Annotated[
+            str | None,
+            Field(description="Optional sitemap index URL. When provided, Search Console returns the sitemap entries included inside that index."),
+        ] = None
+    ) -> dict:
         return await _run_with_context(
             mcp,
             services,

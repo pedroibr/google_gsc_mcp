@@ -26,6 +26,28 @@ type OperationalContext = {
 const encoder = new TextEncoder();
 const ADMIN_HIDDEN_TOOLS = new Set(["list_my_properties", "select_my_property"]);
 const ADMIN_WRITE_TOOLS = new Set<string>();
+const ADMIN_READ_ONLY_TOOLS = new Set([
+  "search_properties",
+  "list_tenant_contexts",
+  "get_active_context",
+  "get_property_details",
+  "get_search_analytics",
+  "get_advanced_search_analytics",
+  "get_performance_overview",
+  "compare_search_periods",
+  "get_search_by_page_query",
+  "inspect_url",
+  "batch_url_inspection",
+  "check_indexing_issues",
+  "get_sitemaps"
+]);
+const ADMIN_IDEMPOTENT_TOOLS = new Set([
+  ...ADMIN_READ_ONLY_TOOLS,
+  "clear_active_context",
+  "select_client_context",
+  "select_property_context",
+  "sync_account_properties"
+]);
 
 type JsonRpcLike = {
   jsonrpc?: string;
@@ -197,16 +219,10 @@ function filterAdminToolsList(responseText: string, env: Env): string {
 }
 
 function buildToolAnnotations(toolName: string): Record<string, boolean> {
-  const destructive = false;
-  const readOnlyPrefixes = ["get_", "search_"];
-  const readOnlyNames = new Set(["get_active_context"]);
-  const idempotentNames = new Set(["get_active_context", "clear_active_context", "select_property_context"]);
-  const readOnly = readOnlyPrefixes.some((prefix) => toolName.startsWith(prefix)) || readOnlyNames.has(toolName);
-
   return {
-    readOnlyHint: readOnly,
-    destructiveHint: destructive,
-    idempotentHint: readOnly || idempotentNames.has(toolName),
+    readOnlyHint: ADMIN_READ_ONLY_TOOLS.has(toolName),
+    destructiveHint: false,
+    idempotentHint: ADMIN_IDEMPOTENT_TOOLS.has(toolName),
     openWorldHint: false
   };
 }
