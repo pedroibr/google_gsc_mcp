@@ -20,3 +20,5 @@
 - `get_search_analytics`
 - `inspect_url`
 - `get_sitemaps`
+  Returns the Search Console sitemap summary for the active property. It does not parse the raw XML sitemap tree or infer CMS types like posts/pages.
+  You can optionally pass a sitemap index URL to list the sitemap entries included inside that index.

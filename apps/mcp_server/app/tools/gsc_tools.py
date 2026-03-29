@@ -132,17 +132,14 @@ def register_gsc_tools(mcp, services: ToolServices) -> None:
         )
 
     @mcp.tool()
-    async def get_sitemaps() -> dict:
-        return await _run_with_context(mcp, services, "get_sitemaps", _get_sitemaps)
-
-    @mcp.tool()
-    async def get_sitemap_details(sitemap_url: str) -> dict:
+    async def get_sitemaps(sitemap_index: str | None = None) -> dict:
+        """Return the Search Console sitemap summary for the active property. This does not parse raw XML or infer CMS post/page types."""
         return await _run_with_context(
             mcp,
             services,
-            "get_sitemap_details",
-            _get_sitemap_details,
-            sitemap_url=sitemap_url,
+            "get_sitemaps",
+            _get_sitemaps,
+            sitemap_index=sitemap_index,
         )
 
 
@@ -397,14 +394,14 @@ async def _check_indexing_issues(services: ToolServices, site_url: str, *, urls:
     return {"site_url": site_url, "issues": issues, "checked_count": len(inspection["results"])}
 
 
-async def _get_sitemaps(services: ToolServices, site_url: str) -> dict:
-    sitemaps = await services.gsc_client.list_sitemaps(site_url)
-    return {"site_url": site_url, "sitemaps": sitemaps.get("sitemap", [])}
-
-
-async def _get_sitemap_details(services: ToolServices, site_url: str, *, sitemap_url: str) -> dict:
-    details = await services.gsc_client.get_sitemap(site_url=site_url, sitemap_url=sitemap_url)
-    return {"site_url": site_url, "sitemap_url": sitemap_url, "details": details}
+async def _get_sitemaps(services: ToolServices, site_url: str, *, sitemap_index: str | None = None) -> dict:
+    sitemaps = await services.gsc_client.list_sitemaps(site_url, sitemap_index=sitemap_index)
+    return {
+        "site_url": site_url,
+        "sitemap_index": sitemap_index,
+        "note": "This endpoint returns the Search Console sitemap summary, not the raw sitemap XML structure or CMS post-type taxonomy.",
+        "sitemaps": sitemaps.get("sitemap", []),
+    }
 
 
 def _summarize_rows(rows: list[dict[str, Any]]) -> dict[str, float]:

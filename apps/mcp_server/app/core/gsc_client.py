@@ -105,21 +105,15 @@ class GSCClient:
             json_body=body,
         )
 
-    async def list_sitemaps(self, site_url: str) -> dict[str, Any]:
+    async def list_sitemaps(self, site_url: str, *, sitemap_index: str | None = None) -> dict[str, Any]:
         encoded = quote(site_url, safe="")
+        url = f"{self.WEBMASTERS_BASE_URL}/sites/{encoded}/sitemaps"
+        if sitemap_index:
+            url = f"{url}?sitemapIndex={quote(sitemap_index, safe='')}"
         return await self._request_json(
             "GET",
-            f"{self.WEBMASTERS_BASE_URL}/sites/{encoded}/sitemaps",
+            url,
             operation="list_sitemaps",
-        )
-
-    async def get_sitemap(self, *, site_url: str, sitemap_url: str) -> dict[str, Any]:
-        encoded_site = quote(site_url, safe="")
-        encoded_feed = quote(sitemap_url, safe="")
-        return await self._request_json(
-            "GET",
-            f"{self.WEBMASTERS_BASE_URL}/sites/{encoded_site}/sitemaps/{encoded_feed}",
-            operation="get_sitemap",
         )
 
     async def _request_json(
