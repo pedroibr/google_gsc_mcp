@@ -74,7 +74,12 @@ class MCPAuthenticationMiddleware(BaseHTTPMiddleware):
 
     def _persist_context_from_response(self, session: Session, context, response_text: str) -> None:
         tool_name = context.tool_name
-        if tool_name not in {"select_property_context", "select_my_property", "clear_active_context"}:
+        if tool_name not in {
+            "select_client_context",
+            "select_property_context",
+            "select_my_property",
+            "clear_active_context",
+        }:
             return
 
         if tool_name == "clear_active_context":
