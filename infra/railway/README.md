@@ -2,13 +2,15 @@
 
 Provision:
 
-- one service for `apps/mcp_server`
-- one Postgres plugin
+- one service from the repository root using `Dockerfile`
+- one Postgres database
 
 Set:
 
 - `APP_ENV=production`
 - `DATABASE_URL`
-- `META_ACCESS_TOKEN`
-- `WORKER_SHARED_SECRET_SALT`
-
+- `APP_BASE_URL`
+- `ADMIN_UI_PASSWORD`
+- `ADMIN_SESSION_SECRET`
+- `CLIENT_TOKEN_SALT`
+- `CREDENTIALS_ENCRYPTION_KEY`

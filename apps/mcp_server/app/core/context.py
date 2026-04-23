@@ -15,6 +15,8 @@ class ExecutionProfile(str, Enum):
 class OperationalContext(BaseModel):
     tenant_id: str | None = None
     active_site_url: str | None = None
+    source_id: int | None = None
+    active_country_codes: list[str] = Field(default_factory=list)
     resolved_from_query: str | None = None
     resolved_from_site_url: str | None = None
 

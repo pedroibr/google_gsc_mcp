@@ -4,7 +4,7 @@ import re
 import unicodedata
 from urllib.parse import urlparse
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -38,6 +38,8 @@ class PropertySearchCandidate(BaseModel):
     display_name: str
     property_type: str
     permission_level: str | None
+    source_id: int | None = None
+    country_codes: list[str] = Field(default_factory=list)
     tenant_id: str | None
     score: int
 
@@ -68,7 +70,7 @@ class AssetResolver:
     def resolve_context_from_client_query(self, session: Session, *, query: str, limit: int = 10) -> dict:
         tenant_match = self._resolve_tenant_from_query(session, query)
         if tenant_match is not None:
-            context = self._build_context_from_tenant(tenant_match, source_query=query)
+            context = self._build_context_from_tenant(session, tenant_match, source_query=query)
             return {
                 "resolved": True,
                 "query": query,
@@ -119,12 +121,18 @@ class AssetResolver:
         rows = session.scalars(
             select(AssetDirectory).where(AssetDirectory.tenant_id == tenant_id).order_by(AssetDirectory.display_name)
         ).all()
+        policies = {
+            row.site_url: list(row.country_codes or [])
+            for row in session.scalars(select(TenantAssetPolicy).where(TenantAssetPolicy.tenant_id == tenant_id)).all()
+        }
         return [
             PropertySearchCandidate(
                 site_url=row.site_url,
                 display_name=row.display_name,
                 property_type=row.property_type,
                 permission_level=row.permission_level,
+                source_id=row.source_id,
+                country_codes=policies.get(row.site_url, []),
                 tenant_id=row.tenant_id,
                 score=0,
             )
@@ -158,6 +166,8 @@ class AssetResolver:
                     display_name=row.display_name,
                     property_type=row.property_type,
                     permission_level=row.permission_level,
+                    source_id=row.source_id,
+                    country_codes=[],
                     tenant_id=row.tenant_id,
                     score=score,
                 )
@@ -203,6 +213,8 @@ class AssetResolver:
         return OperationalContext(
             tenant_id=selected.tenant_id,
             active_site_url=selected.site_url,
+            source_id=selected.source_id,
+            active_country_codes=self._country_codes_for_site(session, selected.tenant_id, selected.site_url),
             resolved_from_query=source_query or property_reference,
             resolved_from_site_url=selected.site_url,
         )
@@ -266,10 +278,20 @@ class AssetResolver:
             return matches[0]
         return None
 
-    def _build_context_from_tenant(self, tenant: Tenant, *, source_query: str) -> OperationalContext:
+    def _build_context_from_tenant(self, session: Session, tenant: Tenant, *, source_query: str) -> OperationalContext:
+        asset = None
+        if tenant.default_site_url:
+            asset = session.scalar(
+                select(AssetDirectory).where(
+                    AssetDirectory.tenant_id == tenant.id,
+                    AssetDirectory.site_url == tenant.default_site_url,
+                )
+            )
         return OperationalContext(
             tenant_id=tenant.id,
             active_site_url=tenant.default_site_url,
+            source_id=asset.source_id if asset is not None else None,
+            active_country_codes=self._country_codes_for_site(session, tenant_id=tenant.id, site_url=tenant.default_site_url),
             resolved_from_query=source_query,
             resolved_from_site_url=tenant.default_site_url,
         )
@@ -293,7 +315,19 @@ class AssetResolver:
             "display_name": row.display_name,
             "property_type": row.property_type,
             "permission_level": row.permission_level,
+            "source_id": row.source_id,
         }
+
+    def _country_codes_for_site(self, session: Session | None, tenant_id: str | None, site_url: str | None) -> list[str]:
+        if session is None or tenant_id is None or site_url is None:
+            return []
+        row = session.scalar(
+            select(TenantAssetPolicy).where(
+                TenantAssetPolicy.tenant_id == tenant_id,
+                TenantAssetPolicy.site_url == site_url,
+            )
+        )
+        return list(row.country_codes or []) if row is not None else []
 
     def _score(self, normalized_query: str, row: AssetDirectory) -> int:
         if not normalized_query:

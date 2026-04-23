@@ -4,30 +4,26 @@
 
 - `APP_ENV`
 - `DATABASE_URL`
-- `GOOGLE_OAUTH_CLIENT_ID`
-- `GOOGLE_OAUTH_CLIENT_SECRET`
-- `GOOGLE_OAUTH_REFRESH_TOKEN`
-- `WORKER_SHARED_SECRET_SALT`
-- `REQUEST_TTL_SECONDS`
-- `ADMIN_API_SHARED_SECRET`
+- `APP_BASE_URL`
+- `ADMIN_UI_PASSWORD`
+- `ADMIN_SESSION_SECRET`
+- `CLIENT_TOKEN_SALT`
+- `CREDENTIALS_ENCRYPTION_KEY`
+- optional `ADMIN_API_SHARED_SECRET` for the legacy `/api/v1` API
 
-## Client worker environment
+## Admin UI flow
 
-- `BACKEND_URL`
-- `TENANT_ID`
-- `WORKER_KEY_ID`
-- `WORKER_SECRET`
-- optional `INBOUND_AUTH_TOKEN`
+1. Start the backend and open `/admin`.
+2. Create a source with Google OAuth client id, client secret, and refresh token.
+3. Sync the source to import accessible Search Console properties.
+4. Create a client.
+5. Link one or more GSC assets to the client.
+6. Set comma-separated ISO alpha-3 country codes per linked asset when needed.
+7. Rotate the client bearer token and use the authenticated MCP URL.
 
-## Admin worker environment
+## MCP context
 
-- `BACKEND_URL`
-- `WORKER_KEY_ID`
-- `WORKER_SECRET`
-- optional `INBOUND_AUTH_TOKEN`
-
-## Worker session context
-
-- use `list_my_properties` and `select_my_property` in client workers
-- use `search_properties`, `select_client_context` and `select_property_context` in admin workers
-- use `get_active_context` and `clear_active_context` in both surfaces
+- Clients with one linked asset only see analysis tools.
+- Clients with multiple linked assets also see `list_my_properties`, `select_my_property`, and `clear_active_context`.
+- Active context is persisted by client and MCP session key.
+- `get_active_context` returns the active site, source id, and active country codes.

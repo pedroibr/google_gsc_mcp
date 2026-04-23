@@ -1,7 +1,0 @@
-name = "google-gsc-mcp-admin"
-main = "src/index.ts"
-compatibility_date = "2026-03-25"
-
-[vars]
-BACKEND_URL = "https://google-gsc-mcp-production.up.railway.app"
-WORKER_KEY_ID = "worker-admin-main"

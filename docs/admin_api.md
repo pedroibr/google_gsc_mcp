@@ -1,5 +1,7 @@
 # Admin API
 
+The primary administration flow is `/admin`. This API remains available for legacy provisioning when `ADMIN_API_SHARED_SECRET` is configured.
+
 Base path:
 
 - `/api/v1`
@@ -15,18 +17,7 @@ Accepted headers:
 
 ### `POST /api/v1/client-tenants/upsert`
 
-Required fields:
-
-- `tenant_id`
-- `tenant_slug`
-- `tenant_name`
-- `worker_key_id`
-- `worker_secret`
-- `allowed_site_urls`
-
-Optional fields:
-
-- `default_site_url`
+Legacy tenant upsert endpoint. The UI-based flow should be preferred for new clients because it links assets from synced sources and supports per-asset country scopes.
 
 ### `GET /api/v1/tenants`
 
@@ -38,4 +29,4 @@ Show tenant details.
 
 ### `DELETE /api/v1/tenants/{tenant_id}`
 
-Delete tenant, policies, worker credentials and audit rows.
+Delete tenant, policies, legacy credentials and audit rows.

@@ -4,50 +4,37 @@
 
 Create one Railway project with:
 
-- one service pointing to `apps/mcp_server`
+- one service using the root `Dockerfile`
 - one Postgres database
 
-Start command:
-
-```bash
-python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
-```
+The Dockerfile starts `uvicorn` on Railway's `PORT` variable, falling back to `8080` locally.
 
 Required variables:
 
 - `APP_ENV=production`
 - `DATABASE_URL=${{Postgres.DATABASE_URL}}`
-- `GOOGLE_OAUTH_CLIENT_ID=<oauth-client-id>`
-- `GOOGLE_OAUTH_CLIENT_SECRET=<oauth-client-secret>`
-- `GOOGLE_OAUTH_REFRESH_TOKEN=<oauth-refresh-token>`
-- `WORKER_SHARED_SECRET_SALT=<random-long-secret>`
+- `APP_BASE_URL=<public-backend-url>`
+- `ADMIN_UI_PASSWORD=<admin-login-password>`
+- `ADMIN_SESSION_SECRET=<random-long-secret>`
+- `CLIENT_TOKEN_SALT=<random-long-secret>`
+- `CREDENTIALS_ENCRYPTION_KEY=<random-long-secret>`
+
+Optional:
+
 - `ADMIN_API_SHARED_SECRET=<shared-secret-for-/api/v1>`
 
-## Bootstrap
+## Onboarding
 
-Client tenant:
+Use `/admin` after deploy:
 
-```bash
-railway ssh -- python -m app.bootstrap \
-  --tenant-id tenant_luis \
-  --tenant-slug luis \
-  --tenant-name "Luis SEO" \
-  --allowed-site-urls "sc-domain:luis.com,https://www.luis.com/" \
-  --default-site-url sc-domain:luis.com \
-  --worker-type client \
-  --worker-key-id worker-client-luis \
-  --worker-secret <random-secret>
+1. Create a Google source.
+2. Sync accessible GSC properties.
+3. Create a client.
+4. Link assets and configure per-asset country codes.
+5. Rotate a bearer token.
+
+Authenticated MCP URL:
+
+```text
+https://<backend>/mcp/gsc/clients/<client-slug>
 ```
-
-Admin worker:
-
-```bash
-railway ssh -- python -m app.bootstrap \
-  --worker-type admin \
-  --worker-key-id worker-admin-main \
-  --worker-secret <random-secret>
-```
-
-## Cloudflare workers
-
-Deploy one client worker per tenant and one admin worker.

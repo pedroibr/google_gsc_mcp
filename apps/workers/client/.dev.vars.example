@@ -1,5 +1,0 @@
-BACKEND_URL="https://meta-ads-mcp-production-5a49.up.railway.app"
-TENANT_ID="tenant-example"
-WORKER_KEY_ID="worker-client-example"
-WORKER_SECRET="replace-me"
-INBOUND_AUTH_TOKEN="optional-inbound-token"

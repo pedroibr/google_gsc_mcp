@@ -1,22 +1,19 @@
 # Google GSC MCP
 
-Multi-tenant Google Search Console MCP with:
+Multi-client Google Search Console MCP gateway with:
 
-- a private Python MCP server
-- client-scoped Cloudflare Workers
-- an admin Cloudflare Worker with property-context persistence
+- one FastAPI backend
+- an admin UI for clients, Google sources, and GSC asset links
+- per-client MCP bearer/public URLs
+- encrypted Google OAuth credentials per source
 
 ## Layout
 
-- `apps/mcp_server/`: FastAPI + FastMCP backend
-- `apps/workers/client/`: client-scoped worker
-- `apps/workers/admin/`: admin worker with persisted property context
-- `docs/`: setup and deployment notes
-- `infra/`: deploy examples
+- `apps/mcp_server/`: FastAPI backend, admin UI, direct MCP endpoints, GSC tools
+- `docs/`: setup, deployment, and architecture notes
+- `infra/railway/`: Railway deployment notes
 
-## Quick start
-
-### Backend
+## Quick Start
 
 ```bash
 cd apps/mcp_server
@@ -26,35 +23,50 @@ pip install -e ".[dev]"
 pytest
 ```
 
-### Workers
+Run locally:
 
 ```bash
-cd apps/workers
-npm install
-npm run typecheck
+uvicorn app.main:app --reload
 ```
 
-### Deploy
+Open `/admin`, create a source with Google OAuth credentials, sync GSC assets, create a client, link one or more assets, configure country codes per asset, then rotate the client bearer token.
 
-```bash
-cd apps/workers
-npm run deploy:admin
-npm run deploy:client
+## Required Environment
+
+- `APP_ENV=production`
+- `DATABASE_URL=<postgres url>`
+- `APP_BASE_URL=<public backend url>`
+- `ADMIN_UI_PASSWORD=<admin login password>`
+- `ADMIN_SESSION_SECRET=<random-long-secret>`
+- `CLIENT_TOKEN_SALT=<random-long-secret>`
+- `CREDENTIALS_ENCRYPTION_KEY=<random-long-secret>`
+
+`ADMIN_API_SHARED_SECRET` is still accepted for the legacy tenant API, but it is not part of the primary UI-based flow.
+
+## MCP URLs
+
+Authenticated client URL:
+
+```text
+https://<backend>/mcp/gsc/clients/<client-slug>
 ```
 
-Both deploy scripts use `--keep-vars`, so Worker names, vars and secrets configured in the Cloudflare dashboard are preserved.
+Use:
 
-## Operations
+```text
+Authorization: Bearer <client-token>
+```
 
-- runbook: [docs/runbook.md](/Users/pedroivoborgesraimundo/dev/google_gsc_mcp/docs/runbook.md)
-- deploy guide: [docs/deploy.md](/Users/pedroivoborgesraimundo/dev/google_gsc_mcp/docs/deploy.md)
-- setup guide: [docs/setup.md](/Users/pedroivoborgesraimundo/dev/google_gsc_mcp/docs/setup.md)
-- architecture: [docs/architecture.md](/Users/pedroivoborgesraimundo/dev/google_gsc_mcp/docs/architecture.md)
-- Google OAuth: [docs/google-oauth.md](/Users/pedroivoborgesraimundo/dev/google_gsc_mcp/docs/google-oauth.md)
+Optional public URL:
 
-## Security model
+```text
+https://<backend>/mcp/gsc/public/<public-token>
+```
 
-- Google OAuth credentials live only in the backend.
-- Workers authenticate to the backend with worker-specific secrets and HMAC signatures.
-- Client workers never choose arbitrary tenant ids or bypass property allowlists.
-- Admin flows operate through an explicit property context resolved from synced properties.
+## Security Model
+
+- Google OAuth credentials are stored only in the backend and encrypted at rest.
+- Each source represents one Google user/account credential set.
+- Clients receive only the GSC assets explicitly linked in the UI.
+- Country scopes are configured per linked asset and can be overridden per tool call.
+- Context-switching tools are shown only when a client has more than one linked GSC asset.
