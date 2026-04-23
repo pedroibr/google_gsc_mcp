@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import Settings, get_settings
@@ -67,6 +67,53 @@ def test_mcp_urls_prefix_https_when_base_url_has_no_scheme(tmp_path: Path) -> No
 
     assert urls["authenticated_url"] == "https://googlegscmcp-production.up.railway.app/mcp/gsc/clients/pedro-ibr"
     assert urls["public_url"] == "https://googlegscmcp-production.up.railway.app/mcp/gsc/public/gscpublic_token"
+
+
+def test_admin_ui_default_radio_links_site_when_checkbox_is_not_selected(tmp_path: Path, monkeypatch) -> None:
+    database_url = f"sqlite+pysqlite:///{tmp_path / 'test.db'}"
+    _set_env(monkeypatch, database_url)
+    app, _ = create_mcp_server()
+    client = TestClient(app)
+
+    settings = get_settings()
+    factory = _session_factory(settings)
+    platform = PlatformService(settings)
+
+    with factory() as session:
+        source = platform.save_source(
+            session,
+            slug="agency-google",
+            display_name="Agency Google",
+            client_id="google-client-id",
+            client_secret="google-client-secret",
+            refresh_token="google-refresh-token",
+            status="active",
+        )
+        platform.create_client(session, slug="luis", display_name="Luis SEO")
+        _add_asset(session, "sc-domain:luis.com", source.id)
+        _add_asset(session, "https://www.luis.com/", source.id)
+        first = session.scalar(select(AssetDirectory).where(AssetDirectory.site_url == "sc-domain:luis.com"))
+        assert first is not None
+
+    login = client.post("/admin/login", data={"password": "admin-pass"}, follow_redirects=False)
+    assert login.status_code == 303
+
+    response = client.post(
+        "/admin/clients/luis/properties",
+        data={
+            "site_urls": "sc-domain:luis.com",
+            f"country_codes:{first.id}": "BRA",
+            "default_site_url": "https://www.luis.com/",
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    with factory() as session:
+        linked = {asset.site_url for asset in platform.list_client_sites(session, "client_luis")}
+        saved = platform.get_client(session, "luis")
+        assert linked == {"sc-domain:luis.com", "https://www.luis.com/"}
+        assert saved.default_site_url == "https://www.luis.com/"
 
 
 def test_direct_mcp_auth_context_tools_and_session_context(tmp_path: Path, monkeypatch) -> None:

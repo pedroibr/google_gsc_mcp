@@ -148,8 +148,11 @@ def create_admin_ui_router(settings: Settings, session_factory: sessionmaker[Ses
         body = await form_body(request)
         raw_urls = body.get("site_urls") or []
         site_urls = raw_urls if isinstance(raw_urls, list) else [str(raw_urls)] if raw_urls else []
+        default_site_url = str(body.get("default_site_url") or "") or None
         with open_session() as session:
             assets = {asset.site_url: asset for asset in platform.list_assets(session)}
+            if default_site_url and default_site_url in assets and default_site_url not in site_urls:
+                site_urls.append(default_site_url)
             site_entries = [
                 {
                     "site_url": site_url,
@@ -162,7 +165,7 @@ def create_admin_ui_router(settings: Settings, session_factory: sessionmaker[Ses
                 session,
                 client_slug=client_slug,
                 site_entries=site_entries,
-                default_site_url=str(body.get("default_site_url") or "") or None,
+                default_site_url=default_site_url,
             )
         return redirect(f"/admin/clients/{client_slug}")
 
