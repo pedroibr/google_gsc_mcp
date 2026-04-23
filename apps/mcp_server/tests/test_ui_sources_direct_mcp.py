@@ -58,6 +58,17 @@ def test_source_secrets_are_encrypted_and_decryptable(tmp_path: Path) -> None:
         assert credentials.refresh_token == "google-refresh-token"
 
 
+def test_mcp_urls_prefix_https_when_base_url_has_no_scheme(tmp_path: Path) -> None:
+    settings = _settings(f"sqlite+pysqlite:///{tmp_path / 'test.db'}")
+    settings.app_base_url = "googlegscmcp-production.up.railway.app/"
+    platform = PlatformService(settings)
+
+    urls = platform.build_mcp_urls("pedro-ibr", "gscpublic_token")
+
+    assert urls["authenticated_url"] == "https://googlegscmcp-production.up.railway.app/mcp/gsc/clients/pedro-ibr"
+    assert urls["public_url"] == "https://googlegscmcp-production.up.railway.app/mcp/gsc/public/gscpublic_token"
+
+
 def test_direct_mcp_auth_context_tools_and_session_context(tmp_path: Path, monkeypatch) -> None:
     database_url = f"sqlite+pysqlite:///{tmp_path / 'test.db'}"
     _set_env(monkeypatch, database_url)

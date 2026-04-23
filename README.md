@@ -35,7 +35,7 @@ Open `/admin`, create a source with Google OAuth credentials, sync GSC assets, c
 
 - `APP_ENV=production`
 - `DATABASE_URL=<postgres url>`
-- `APP_BASE_URL=<public backend url>`
+- `APP_BASE_URL=https://<public-backend-url>`
 - `ADMIN_UI_PASSWORD=<admin login password>`
 - `ADMIN_SESSION_SECRET=<random-long-secret>`
 - `CLIENT_TOKEN_SALT=<random-long-secret>`

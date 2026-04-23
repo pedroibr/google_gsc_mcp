@@ -28,6 +28,15 @@ def normalize_slug(value: str) -> str:
     return normalized[:128]
 
 
+def normalize_base_url(value: str) -> str:
+    base = value.strip().rstrip("/")
+    if not base:
+        return ""
+    if base.startswith(("http://", "https://")):
+        return base
+    return f"https://{base}"
+
+
 class PlatformService:
     def __init__(self, settings: Settings):
         self.settings = settings
@@ -344,7 +353,7 @@ class PlatformService:
         session.commit()
 
     def build_mcp_urls(self, client_slug: str, public_token: str | None = None) -> dict[str, str]:
-        base = self.settings.app_base_url.rstrip("/")
+        base = normalize_base_url(self.settings.app_base_url)
         if not base:
             return {"authenticated_url": "", "public_url": ""}
         return {

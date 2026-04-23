@@ -9,7 +9,7 @@ Set:
 
 - `APP_ENV=production`
 - `DATABASE_URL`
-- `APP_BASE_URL`
+- `APP_BASE_URL=https://<railway-domain>`
 - `ADMIN_UI_PASSWORD`
 - `ADMIN_SESSION_SECRET`
 - `CLIENT_TOKEN_SALT`
